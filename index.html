@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ERP DIGITAL RT 04 - FINAL SYSTEM</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .sidebar-item.active { background: #1e40af; border-left: 4px solid #fbbf24; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col md:flex-row">
+
+    <nav id="sidebar" class="bg-blue-900 text-white w-full md:w-64 flex-shrink-0 transition-all duration-300">
+        <div class="p-6 flex justify-between items-center">
+            <h1 class="text-xl font-bold tracking-wider">RT 04 ADMIN</h1>
+            <button class="md:hidden" onclick="toggleMenu()">☰</button>
+        </div>
+        <div id="menu-items" class="hidden md:block pb-10">
+            <button onclick="showSection('dashboard')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Dashboard</button>
+            <button onclick="showSection('warga')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Data Warga</button>
+            <button onclick="showSection('cek-ipl')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Cek Status IPL</button>
+            <button onclick="showSection('bayar-ipl')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Input Pembayaran</button>
+            <button onclick="showSection('kas')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Pengeluaran Kas</button>
+            <button onclick="showSection('komplain')" class="sidebar-item w-full text-left py-3 px-6 hover:bg-blue-800 transition">Komplain</button>
+        </div>
+    </nav>
+
+    <main class="flex-1 p-4 md:p-10">
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h2 id="section-title" class="text-3xl font-bold text-gray-800">Dashboard</h2>
+                <p class="text-gray-500">Manajemen Real-time RT 04</p>
+            </div>
+            <div id="cloud-status" class="bg-white px-4 py-2 rounded-full shadow-sm text-xs font-bold text-gray-400 border border-gray-200 uppercase tracking-widest">
+                Menghubungkan...
+            </div>
+        </header>
+
+        <div id="section-dashboard" class="page">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-blue-600">
+                    <p class="text-gray-400 text-sm font-semibold uppercase">Total Warga</p>
+                    <h3 id="stat-warga" class="text-4xl font-bold">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-green-500">
+                    <p class="text-gray-400 text-sm font-semibold uppercase">Kas Masuk (IPL)</p>
+                    <h3 id="stat-masuk" class="text-4xl font-bold text-green-600">0</h3>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm border-t-4 border-red-500">
+                    <p class="text-gray-400 text-sm font-semibold uppercase">Total Pengeluaran</p>
+                    <h3 id="stat-keluar" class="text-4xl font-bold text-red-500">0</h3>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="bg-white p-6 rounded-2xl shadow-sm">
+                    <h4 class="font-bold mb-4 text-gray-700">Rasio Keuangan</h4>
+                    <canvas id="chartKeuangan" height="200"></canvas>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-sm">
+                    <h4 class="font-bold mb-4 text-gray-700">Status Warga</h4>
+                    <canvas id="chartWarga" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-warga" class="page hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm mb-6">
+                <h3 class="font-bold mb-4">Tambah Warga Baru</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input id="w-nama" type="text" placeholder="Nama" class="border p-2 rounded-lg">
+                    <input id="w-alamat" type="text" placeholder="Alamat" class="border p-2 rounded-lg">
+                    <select id="w-status" class="border p-2 rounded-lg">
+                        <option value="Tetap">Tetap</option>
+                        <option value="Kontrak">Kontrak</option>
+                    </select>
+                    <input id="w-telp" type="text" placeholder="No Telp" class="border p-2 rounded-lg">
+                </div>
+                <div class="mt-4 flex gap-2">
+                    <button onclick="addWarga()" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold">Simpan</button>
+                    <button onclick="document.getElementById('importWarga').click()" class="bg-green-600 text-white px-6 py-2 rounded-lg font-bold">Impor Excel</button>
+                    <input type="file" id="importWarga" class="hidden" onchange="importExcel(event)">
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-gray-50">
+                        <tr><th class="p-4">Nama</th><th class="p-4">Alamat</th><th class="p-4">Status</th><th class="p-4">Telp</th><th class="p-4">Aksi</th></tr>
+                    </thead>
+                    <tbody id="table-warga"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="section-cek-ipl" class="page hidden">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div class="bg-red-50 p-6 rounded-2xl border border-red-100">
+                    <h3 class="text-red-700 font-bold mb-4 flex items-center">
+                        <span class="mr-2">⚠️</span> Belum Lunas Bulan Ini
+                    </h3>
+                    <div id="list-belum-bayar" class="space-y-2"></div>
+                </div>
+                <div class="bg-green-50 p-6 rounded-2xl border border-green-100">
+                    <h3 class="text-green-700 font-bold mb-4 flex items-center">
+                        <span class="mr-2">✅</span> Sudah Lunas
+                    </h3>
+                    <div id="list-sudah-bayar" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-bayar-ipl" class="page hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm mb-6">
+                <h3 class="font-bold mb-4">Input Pembayaran</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <select id="p-nama" class="border p-2 rounded-lg"></select>
+                    <input id="p-biaya" type="number" placeholder="Biaya IPL" class="border p-2 rounded-lg">
+                    <input id="p-ket" type="text" placeholder="Keterangan" class="border p-2 rounded-lg">
+                    <button onclick="addBayar()" class="bg-green-600 text-white px-6 py-2 rounded-lg font-bold">Catat Lunas</button>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm overflow-x-auto">
+                <div class="flex justify-between mb-4 items-center">
+                    <h3 class="font-bold">Riwayat Pembayaran</h3>
+                    <button onclick="exportExcel('table-ipl', 'Riwayat_IPL')" class="text-blue-600 font-bold">Ekspor Excel</button>
+                </div>
+                <table id="table-ipl" class="w-full text-left">
+                    <thead class="bg-gray-50">
+                        <tr><th class="p-4">Nama</th><th class="p-4">Alamat</th><th class="p-4">Biaya</th><th class="p-4">Ket</th><th class="p-4">Hapus</th></tr>
+                    </thead>
+                    <tbody id="body-ipl"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="section-kas" class="page hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm mb-6">
+                <h3 class="font-bold mb-4">Input Pengeluaran Kas</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <select id="k-jenis" class="border p-2 rounded-lg">
+                        <option value="Perbaikan Lampu">Perbaikan Lampu</option>
+                        <option value="Perbaikan CCTV">Perbaikan CCTV</option>
+                        <option value="Token Listrik">Token Listrik</option>
+                        <option value="Lainnya">Lainnya</option>
+                    </select>
+                    <input id="k-nominal" type="number" placeholder="Nominal" class="border p-2 rounded-lg">
+                    <input id="k-ket" type="text" placeholder="Keterangan" class="border p-2 rounded-lg">
+                    <button onclick="addKas()" class="bg-red-600 text-white px-6 py-2 rounded-lg font-bold">Catat Keluar</button>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-2xl shadow-sm">
+                <div class="flex justify-between mb-4 items-center">
+                    <h3 class="font-bold">Laporan Kas Bulanan</h3>
+                    <button onclick="exportExcel('table-kas-data', 'Rekap_Kas')" class="text-red-600 font-bold">Ekspor Excel</button>
+                </div>
+                <table id="table-kas-data" class="w-full text-left">
+                    <thead class="bg-gray-50">
+                        <tr><th class="p-4">Kategori</th><th class="p-4">Nominal</th><th class="p-4">Keterangan</th><th class="p-4">Aksi</th></tr>
+                    </thead>
+                    <tbody id="body-kas"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="section-komplain" class="page hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm mb-6">
+                <h3 class="font-bold mb-4">Input Komplain Warga</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input id="c-nama" type="text" placeholder="Nama Pelapor" class="border p-2 rounded-lg">
+                    <input id="c-ket" type="text" placeholder="Isi Komplain" class="border p-2 rounded-lg">
+                    <button onclick="addKomplain()" class="bg-orange-500 text-white px-6 py-2 rounded-lg font-bold">Kirim</button>
+                </div>
+            </div>
+            <div id="list-komplain" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+    </main>
+
+    <script>
+        // --- KONFIGURASI DATABASE CLOUD ---
+        const MASTER_KEY = '$2a$10$k/3QU3tQOXOq8YEiYgpzgOmJir.WswkvWvfuY2OU6CeTl8XoUYr5y'; // GANTI INI
+        const BIN_ID = '698b359fd0ea881f40afa892';               // GANTI INI
+        const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
+
+        // State Data
+        let db = {
+            warga: [],
+            ipl: [],
+            kas: [],
+            komplain: []
+        };
+
+        // --- CORE FUNCTIONS (SAVE & LOAD) ---
+        async function loadDB() {
+            const status = document.getElementById('cloud-status');
+            try {
+                const res = await fetch(`${API_URL}/latest`, {
+                    headers: { 'X-Master-Key': MASTER_KEY, 'X-Bin-Meta': false }
+                });
+                if (!res.ok) throw new Error();
+                db = await res.json();
+                status.innerText = "● Cloud Connected";
+                status.classList.replace('text-gray-400', 'text-green-500');
+            } catch (e) {
+                status.innerText = "○ Offline Mode";
+                const local = localStorage.getItem('rt04_final_db');
+                if (local) db = JSON.parse(local);
+            }
+            renderAll();
+        }
+
+        async function syncDB() {
+            const status = document.getElementById('cloud-status');
+            status.innerText = "Saving...";
+            localStorage.setItem('rt04_final_db', JSON.stringify(db));
+            
+            try {
+                await fetch(API_URL, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'X-Master-Key': MASTER_KEY },
+                    body: JSON.stringify(db)
+                });
+                status.innerText = "● Cloud Connected";
+            } catch (e) {
+                status.innerText = "⚠️ Sync Failed";
+            }
+            renderAll();
+        }
+
+        // --- NAVIGATION ---
+        function showSection(id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+            document.getElementById(`section-${id}`).classList.remove('hidden');
+            document.getElementById('section-title').innerText = id.replace('-', ' ').toUpperCase();
+            
+            document.querySelectorAll('.sidebar-item').forEach(item => {
+                if(item.innerText.toLowerCase().includes(id.replace('-', ' '))) item.classList.add('active');
+                else item.classList.remove('active');
+            });
+            if(window.innerWidth < 768) toggleMenu();
+        }
+
+        function toggleMenu() {
+            document.getElementById('menu-items').classList.toggle('hidden');
+        }
+
+        // --- MENU OPERATIONAL ---
+
+        // Data Warga
+        function addWarga() {
+            const nama = document.getElementById('w-nama').value;
+            const alamat = document.getElementById('w-alamat').value;
+            const status = document.getElementById('w-status').value;
+            const telp = document.getElementById('w-telp').value;
+            if(!nama || !alamat) return alert("Nama dan Alamat wajib diisi");
+
+            db.warga.push({ id: Date.now(), nama, alamat, status, telp });
+            syncDB();
+            ['w-nama', 'w-alamat', 'w-telp'].forEach(id => document.getElementById(id).value = '');
+        }
+
+        function deleteWarga(id) {
+            db.warga = db.warga.filter(w => w.id !== id);
+            syncDB();
+        }
+
+        // Pembayaran IPL
+        function addBayar() {
+            const namaSelect = document.getElementById('p-nama').value;
+            const biaya = parseInt(document.getElementById('p-biaya').value);
+            const ket = document.getElementById('p-ket').value;
+            const warga = db.warga.find(w => w.nama === namaSelect);
+
+            if(!warga || !biaya) return alert("Pilih warga dan isi nominal");
+
+            db.ipl.push({ id: Date.now(), nama: warga.nama, alamat: warga.alamat, biaya, ket });
+            syncDB();
+            document.getElementById('p-biaya').value = '';
+            document.getElementById('p-ket').value = '';
+        }
+
+        function deleteIPL(id) {
+            db.ipl = db.ipl.filter(i => i.id !== id);
+            syncDB();
+        }
+
+        // Kas
+        function addKas() {
+            const jenis = document.getElementById('k-jenis').value;
+            const nominal = parseInt(document.getElementById('k-nominal').value);
+            const ket = document.getElementById('k-ket').value;
+            if(!nominal) return;
+
+            db.kas.push({ id: Date.now(), jenis, nominal, ket });
+            syncDB();
+            document.getElementById('k-nominal').value = '';
+        }
+
+        function deleteKas(id) {
+            db.kas = db.kas.filter(k => k.id !== id);
+            syncDB();
+        }
+
+        // Komplain
+        function addKomplain() {
+            const nama = document.getElementById('c-nama').value;
+            const ket = document.getElementById('c-ket').value;
+            if(!nama || !ket) return;
+            db.komplain.push({ id: Date.now(), nama, ket });
+            syncDB();
+            document.getElementById('c-nama').value = '';
+            document.getElementById('c-ket').value = '';
+        }
+
+        // --- RENDER & CHARTS ---
+        let chKeuangan, chWarga;
+
+        function renderAll() {
+            // Render Table Warga
+            document.getElementById('table-warga').innerHTML = db.warga.map(w => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="p-4 font-bold">${w.nama}</td>
+                    <td class="p-4">${w.alamat}</td>
+                    <td class="p-4 text-sm">${w.status}</td>
+                    <td class="p-4">${w.telp}</td>
+                    <td class="p-4"><button onclick="deleteWarga(${w.id})" class="text-red-500">Hapus</button></td>
+                </tr>
+            `).join('');
+
+            // Render Select Options
+            document.getElementById('p-nama').innerHTML = db.warga.map(w => `<option value="${w.nama}">${w.nama} - ${w.alamat}</option>`).join('');
+
+            // Render Riwayat IPL
+            document.getElementById('body-ipl').innerHTML = db.ipl.map(i => `
+                <tr class="border-b">
+                    <td class="p-4 font-bold">${i.nama}</td>
+                    <td class="p-4">${i.alamat}</td>
+                    <td class="p-4 text-green-600 font-bold">Rp ${i.biaya.toLocaleString()}</td>
+                    <td class="p-4 text-gray-500 text-sm">${i.ket}</td>
+                    <td class="p-4"><button onclick="deleteIPL(${i.id})" class="text-gray-400 hover:text-red-500 text-xl">×</button></td>
+                </tr>
+            `).join('');
+
+            // Render Cek Status Lunas/Belum (Koneksi Warga -> IPL)
+            const pembayarLunas = db.ipl.map(i => i.nama);
+            document.getElementById('list-belum-bayar').innerHTML = db.warga.filter(w => !pembayarLunas.includes(w.nama)).map(w => `
+                <div class="bg-white p-3 rounded-lg shadow-sm flex justify-between items-center">
+                    <span class="font-bold">${w.nama}</span>
+                    <span class="text-xs font-bold text-red-500 bg-red-100 px-2 py-1 rounded">BELUM BAYAR</span>
+                </div>
+            `).join('');
+            document.getElementById('list-sudah-bayar').innerHTML = db.ipl.map(i => `
+                <div class="bg-white p-3 rounded-lg shadow-sm flex justify-between items-center">
+                    <span class="font-bold">${i.nama}</span>
+                    <span class="text-xs font-bold text-green-600 bg-green-100 px-2 py-1 rounded">LUNAS</span>
+                </div>
+            `).join('');
+
+            // Render Kas
+            document.getElementById('body-kas').innerHTML = db.kas.map(k => `
+                <tr class="border-b">
+                    <td class="p-4 font-bold">${k.jenis}</td>
+                    <td class="p-4 text-red-600 font-bold">Rp ${k.nominal.toLocaleString()}</td>
+                    <td class="p-4 italic text-gray-400 text-sm">${k.ket}</td>
+                    <td class="p-4"><button onclick="deleteKas(${k.id})" class="text-red-500">Hapus</button></td>
+                </tr>
+            `).join('');
+
+            // Render Komplain
+            document.getElementById('list-komplain').innerHTML = db.komplain.map(c => `
+                <div class="bg-white p-4 rounded-xl border-l-4 border-orange-400 shadow-sm">
+                    <h5 class="font-bold text-gray-800">${c.nama}</h5>
+                    <p class="text-gray-600 text-sm">${c.ket}</p>
+                </div>
+            `).join('');
+
+            // Update Stats Dashboard
+            const totalIPL = db.ipl.reduce((sum, i) => sum + i.biaya, 0);
+            const totalKas = db.kas.reduce((sum, k) => sum + k.nominal, 0);
+            document.getElementById('stat-warga').innerText = db.warga.length;
+            document.getElementById('stat-masuk').innerText = `Rp ${totalIPL.
